@@ -1409,6 +1409,7 @@ class Viewer {
                     }
                 })
                 .catch((err) => {
+                    if (requestRevision !== this.loadRevision) return;
                     console.log(err);
                     this.observer.set('ui.error', err?.toString() || err);
                     throw err;

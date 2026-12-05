@@ -303,7 +303,10 @@ const main = () => {
             });
             try {
                 const loaded = await viewer.loadFiles(files, true);
-                if (revision !== webosLoad) return;
+                if (revision !== webosLoad) {
+                    nextUrls.forEach((url) => URL.revokeObjectURL(url));
+                    return;
+                }
                 if (!loaded) throw new Error("Unsupported model format.");
                 webosUrls.forEach((url) => URL.revokeObjectURL(url));
                 webosUrls = nextUrls;
