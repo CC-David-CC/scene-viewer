@@ -1,0 +1,7 @@
+# Upstream source and runtime
+
+Scene Viewer builds PlayCanvas Model Viewer **5.10.0**, upstream commit `64fc51b3949239bd433484be1ee79a7bf0f6180b` from https://github.com/playcanvas/model-viewer. `upstream/` contains the pinned upstream source and its original `package-lock.json` and MIT `LICENSE`. Its PlayCanvas engine is pinned in that lockfile. The build copies the complete upstream `dist/`, including static assets, skyboxes, Basis, Draco and other runtime decoders, into `dist/upstream/`.
+
+The small WebOS adapter in the repository root forwards explicitly granted local file bytes to an isolated upstream viewer frame. The upstream viewer source has a narrow message bridge and latest-request guard so host windows do not share camera or input state.
+
+Build with `npm run build` (Node.js 22.22+ and npm). The independently runnable upstream page is `dist/upstream/index.html`; serve the `dist/` directory over HTTP. The WebOS component entry is `dist/index.mjs`.

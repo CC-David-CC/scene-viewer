@@ -1,0 +1,1 @@
+{"name":"@cc-david-cc/scene-viewer","version":"1.0.0","private":true,"type":"module","scripts":{"build":"node build.mjs","dev":"npm --prefix upstream run serve"}}

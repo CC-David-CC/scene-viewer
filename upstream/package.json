@@ -1,0 +1,59 @@
+{
+    "name": "@playcanvas/model-viewer",
+    "version": "5.10.0",
+    "author": "PlayCanvas<support@playcanvas.com>",
+    "homepage": "https://playcanvas.com",
+    "description": "PlayCanvas glTF Viewer",
+    "keywords": [
+        "2d",
+        "3d",
+        "html5",
+        "gltf",
+        "webgl",
+        "webgl2",
+        "viewer"
+    ],
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/playcanvas/model-viewer/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/playcanvas/model-viewer.git"
+    },
+    "devDependencies": {
+        "@playcanvas/eslint-config": "3.0.0",
+        "@playcanvas/observer": "1.7.1",
+        "@playcanvas/pcui": "5.8.0",
+        "@types/react": "19.2.17",
+        "@types/react-dom": "19.2.3",
+        "concurrently": "9.2.1",
+        "cross-env": "10.1.0",
+        "esbuild": "0.28.1",
+        "eslint": "9.39.4",
+        "playcanvas": "2.19.7",
+        "prettier": "^3.6.2",
+        "qrious": "4.0.2",
+        "react": "19.2.7",
+        "react-dom": "19.2.7",
+        "react-intersection-observer": "10.0.3",
+        "sass-embedded": "1.98.0",
+        "serve": "14.2.6",
+        "typescript": "5.9.3",
+        "vite": "7.3.5"
+    },
+    "scripts": {
+        "build": "vite build",
+        "develop": "cross-env BUILD_TYPE=debug concurrently --kill-others \"npm run watch\" \"npm run serve\"",
+        "fmt": "prettier --check src vite.config.mjs eslint.config.mjs prettier.config.mjs",
+        "fmt:fix": "prettier --write src vite.config.mjs eslint.config.mjs prettier.config.mjs",
+        "lint": "eslint src vite.config.mjs eslint.config.mjs prettier.config.mjs",
+        "lint:fix": "eslint src vite.config.mjs eslint.config.mjs prettier.config.mjs --fix",
+        "serve": "serve --cors dist",
+        "typecheck": "tsc",
+        "watch": "vite build --watch"
+    },
+    "engines": {
+        "node": ">=22.22.0"
+    }
+}

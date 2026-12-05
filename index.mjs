@@ -1,0 +1,126 @@
+const styles = new URL('./scene-viewer.css', import.meta.url).href;
+const viewerURL = new URL('./upstream/index.html?default', import.meta.url).href;
+
+const element = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+
+function plyIsGaussian(bytes) {
+  const text = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 65536)));
+  const end = text.indexOf('end_header');
+  if (end < 0) throw Error('The PLY header is incomplete or too large.');
+  const header = text.slice(0, end);
+  if (!/^format binary_little_endian 1\.0$/m.test(header)) throw Error('Only uncompressed binary little-endian Gaussian PLY is supported.');
+  const fields = [...header.matchAll(/^property\s+\S+\s+(\S+)\s*$/gm)].map((m) => m[1]);
+  const has = (name) => fields.includes(name);
+  if (["x", "y", "z", "opacity", "scale_0", "scale_1", "scale_2", "rot_0", "rot_1", "rot_2", "rot_3", "f_dc_0", "f_dc_1", "f_dc_2"].every(has)) return true;
+  return false;
+}
+
+function gltfDependencies(bytes, filename) {
+  let json;
+  try { json = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw Error('The glTF document is not valid JSON.'); }
+  if (json.asset?.version !== '2.0') throw Error('Only glTF 2.0 documents are supported.');
+  const refs = [...(json.buffers || []), ...(json.images || [])].map(x => x.uri).filter(uri => uri && !uri.startsWith('data:') && !uri.startsWith('blob:'));
+  const base = filename.includes('/') ? filename.slice(0, filename.lastIndexOf('/') + 1) : '';
+  return [...new Set(refs)].map(uri => {
+    const decoded = decodeURIComponent(uri);
+    if (/^[a-z]+:/i.test(decoded) || decoded.startsWith('/') || decoded.split('/').includes('..')) throw Error('External glTF resources must be in the authorized document folder.');
+    return {uri: decoded, path: base + decoded};
+  });
+}
+
+export function mount(host) {
+  const root = element('section', {className:'scene-viewer'});
+  const link = element('link', {rel:'stylesheet', href:styles});
+  const toolbar = element('div', {className:'scene-viewer-toolbar'});
+  const open = element('button', {type:'button', textContent:'Open'});
+  const studio = element('button', {type:'button', textContent:'Edit in Splat Studio', hidden:true});
+  const status = element('span', {role:'status', textContent:'Opening Scene Viewer…'});
+  const frame = element('iframe', {title:'Scene Viewer', src:viewerURL, allow:'fullscreen; xr-spatial-tracking'});
+  root.append(link, toolbar, frame);
+  toolbar.append(open, studio, status);
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const workspace = host.storage.workspaceFileContext();
+  let disposed = false, revision = 0, currentFile = null, pending = false;
+  const setStatus = (message) => { if (!disposed) status.textContent = message; };
+
+  async function choose() {
+    if (disposed) return;
+    try {
+      const path = await host.storage.pickWorkspaceFile({extensions:['.glb', '.gltf', '.ply'], signal});
+      if (path) await openPath(path);
+    } catch (error) { if (!disposed) setStatus(error?.message || String(error)); }
+  }
+
+  async function openPath(path, expectedSha = null) {
+    if (disposed) return;
+    const token = ++revision;
+    pending = true;
+    studio.hidden = true;
+    setStatus('Reading ' + path.split('/').at(-1) + '…');
+    try {
+      const context = await workspace;
+      if (!context.valid()) throw Error('The Files workspace is no longer available.');
+      const doc = await context.files.read(path, {signal});
+      if (expectedSha && doc.sha256 !== expectedSha) throw Error('This file changed in Files. Reopen its current revision.');
+      const filename = path.split('/').at(-1);
+      const ext = filename.split('.').at(-1).toLowerCase();
+      let files = [{name:filename, bytes:new Uint8Array(doc.data).buffer}];
+      if (ext === 'gltf') {
+        const dependencies = gltfDependencies(new Uint8Array(doc.data), filename);
+        for (const dependency of dependencies) {
+          try {
+            const sibling = await context.files.read(dependency.path, {signal});
+            files.push({name:dependency.uri, bytes:new Uint8Array(sibling.data).buffer});
+          } catch (error) {
+            if (token !== revision || disposed) return;
+            setStatus('Missing ' + dependency.uri + '. Choose the authorized sibling file to continue.');
+            const selected = await host.storage.pickWorkspaceFile({extensions:['.' + dependency.uri.split('.').at(-1)], signal});
+            if (!selected) throw Error('Missing glTF dependency: ' + dependency.uri);
+            if (selected.split('/').at(-1) !== dependency.uri.split('/').at(-1)) throw Error('Selected file does not match missing dependency ' + dependency.uri + '.');
+            const sibling = await context.files.read(selected, {signal});
+            files.push({name:dependency.uri, bytes:new Uint8Array(sibling.data).buffer});
+          }
+        }
+      } else if (ext === 'ply') {
+        if (!plyIsGaussian(new Uint8Array(doc.data))) throw Error('This PLY is an ordinary mesh or point cloud. Scene Viewer currently accepts Gaussian PLY; use its existing Open With handler for this file.');
+      } else if (ext !== 'glb') throw Error('Unsupported file type.');
+      if (token !== revision || disposed) return;
+      currentFile = {path, sha256:doc.sha256, acceptedRevision:doc.acceptedRevision, owner:context.owner, splat:ext === 'ply'};
+      studio.hidden = !currentFile.splat;
+      const transfer = files.map((file) => file.bytes);
+      const send = () => frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', transfer);
+      if (frame.contentDocument?.readyState === 'complete') send();
+      else await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(Error('The renderer did not start.')), 30000);
+        frame.addEventListener('load', () => { clearTimeout(timeout); send(); resolve(); }, {once:true, signal});
+      });
+      setStatus('Loading ' + filename + '…');
+    } catch (error) {
+      if (token === revision && !disposed) setStatus(error?.message || String(error));
+    } finally { if (token === revision) pending = false; }
+  }
+
+  open.addEventListener('click', choose, {signal});
+  studio.addEventListener('click', () => {
+    const file = currentFile;
+    if (file && !disposed) host.desktop.openAccountFile('splat-studio', file, {matchAppOnly:true});
+  }, {signal});
+  window.addEventListener('message', (event) => {
+    if (event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (data?.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
+    if (data?.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Choose Open to retry.');
+  }, {signal});
+  frame.addEventListener('load', () => {
+    const launch = host.w.launchContext;
+    if (launch?.path && launch.storage === 'account') openPath(launch.path, launch.sha256);
+    else if (host.w.previewBytes) {
+      const bytes = new Uint8Array(host.w.previewBytes);
+      setStatus('This launch supplied preview bytes without an authorized workspace path. Use Open to choose a file.');
+      void bytes;
+    } else setStatus('Choose a model or Gaussian room.');
+  }, {signal});
+  return {element:root, ready:Promise.resolve(), dispose() { disposed = true; controller.abort(); revision++; frame.src = 'about:blank'; root.remove(); }};
+}
