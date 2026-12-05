@@ -313,6 +313,7 @@ const main = () => {
                 if (revision === webosLoad) window.parent.postMessage({ type: 'webos-scene-error', revision, error: String(error) }, '*');
             }
         });
+        window.parent.postMessage({ type: 'webos-scene-bridge-ready' }, '*');
 
         // get list of files, decode them
         const files: { url: string; filename: string }[] = [];

@@ -30,7 +30,7 @@ function gltfDependencies(bytes, filename) {
 }
 
 export function mount(host) {
-  const root = element('section', {className:'scene-viewer'});
+  const root = element('section', {className:'window-content scene-viewer'});
   const link = element('link', {rel:'stylesheet', href:styles});
   const toolbar = element('div', {className:'scene-viewer-toolbar'});
   const open = element('button', {type:'button', textContent:'Open'});
@@ -42,7 +42,7 @@ export function mount(host) {
   const controller = new AbortController();
   const signal = controller.signal;
   const workspace = host.storage.workspaceFileContext();
-  let disposed = false, revision = 0, currentFile = null, pending = false;
+  let disposed = false, revision = 0, currentFile = null, pending = false, bridgeReady = false, queuedFiles = null;
   const setStatus = (message) => { if (!disposed) status.textContent = message; };
 
   async function choose() {
@@ -89,13 +89,11 @@ export function mount(host) {
       if (token !== revision || disposed) return;
       currentFile = {path, sha256:doc.sha256, acceptedRevision:doc.acceptedRevision, owner:context.owner, splat:ext === 'ply'};
       studio.hidden = !currentFile.splat;
-      const transfer = files.map((file) => file.bytes);
-      const send = () => frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', transfer);
-      if (frame.contentDocument?.readyState === 'complete') send();
-      else await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(Error('The renderer did not start.')), 30000);
-        frame.addEventListener('load', () => { clearTimeout(timeout); send(); resolve(); }, {once:true, signal});
-      });
+      queuedFiles = files;
+      if (bridgeReady) {
+        queuedFiles = null;
+        frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', files.map(file => file.bytes));
+      }
       setStatus('Loading ' + filename + '…');
     } catch (error) {
       if (token === revision && !disposed) setStatus(error?.message || String(error));
@@ -110,6 +108,14 @@ export function mount(host) {
   window.addEventListener('message', (event) => {
     if (event.source !== frame.contentWindow) return;
     const data = event.data;
+    if (data?.type === 'webos-scene-bridge-ready') {
+      bridgeReady = true;
+      if (queuedFiles) {
+        const files = queuedFiles;
+        queuedFiles = null;
+        frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', files.map(file => file.bytes));
+      }
+    }
     if (data?.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
     if (data?.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Choose Open to retry.');
   }, {signal});
