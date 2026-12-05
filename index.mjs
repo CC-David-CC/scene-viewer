@@ -29,6 +29,13 @@ function gltfDependencies(bytes, filename) {
   });
 }
 
+function workspacePath(value) {
+  if (typeof value !== 'string' || !value) throw Error('Select a file in My files.');
+  // The desktop picker returns `/relative/path`; workspace Files APIs accept
+  // the same path without its UI-leading slash.
+  return value.startsWith('/') ? value.slice(1) : value;
+}
+
 export function mount(host) {
   const root = element('section', {className:'window-content scene-viewer'});
   const link = element('link', {rel:'stylesheet', href:styles});
@@ -53,8 +60,9 @@ export function mount(host) {
     } catch (error) { if (!disposed) setStatus(error?.message || String(error)); }
   }
 
-  async function openPath(path, expectedSha = null) {
+  async function openPath(candidatePath, expectedSha = null) {
     if (disposed) return;
+    const path = workspacePath(candidatePath);
     const token = ++revision;
     pending = true;
     studio.hidden = true;
@@ -68,7 +76,7 @@ export function mount(host) {
       const ext = filename.split('.').at(-1).toLowerCase();
       let files = [{name:filename, bytes:new Uint8Array(doc.data).buffer}];
       if (ext === 'gltf') {
-        const dependencies = gltfDependencies(new Uint8Array(doc.data), filename);
+        const dependencies = gltfDependencies(new Uint8Array(doc.data), path);
         for (const dependency of dependencies) {
           try {
             const sibling = await context.files.read(dependency.path, {signal});
@@ -78,8 +86,9 @@ export function mount(host) {
             setStatus('Missing ' + dependency.uri + '. Choose the authorized sibling file to continue.');
             const selected = await host.storage.pickWorkspaceFile({extensions:['.' + dependency.uri.split('.').at(-1)], signal});
             if (!selected) throw Error('Missing glTF dependency: ' + dependency.uri);
-            if (selected.split('/').at(-1) !== dependency.uri.split('/').at(-1)) throw Error('Selected file does not match missing dependency ' + dependency.uri + '.');
-            const sibling = await context.files.read(selected, {signal});
+            const selectedPath = workspacePath(selected);
+            if (selectedPath.split('/').at(-1) !== dependency.uri.split('/').at(-1)) throw Error('Selected file does not match missing dependency ' + dependency.uri + '.');
+            const sibling = await context.files.read(selectedPath, {signal});
             files.push({name:dependency.uri, bytes:new Uint8Array(sibling.data).buffer});
           }
         }
