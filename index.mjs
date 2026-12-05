@@ -116,6 +116,7 @@ export function mount(host) {
         frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', files.map(file => file.bytes));
       }
     }
+    if (data?.type === 'webos-scene-renderer-error') setStatus(data.message);
     if (data?.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
     if (data?.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Choose Open to retry.');
   }, {signal});

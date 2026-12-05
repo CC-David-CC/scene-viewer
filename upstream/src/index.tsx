@@ -280,6 +280,9 @@ const main = () => {
         xrCompatible: true,
         powerPreference: 'high-performance'
     }).then((device) => {
+        if (!device) {
+            throw new Error('WebGL2 or WebGPU is unavailable.');
+        }
         observer.set('runtime.activeDeviceType', device.deviceType);
 
         // create viewer instance
@@ -386,6 +389,17 @@ const main = () => {
                 viewer.loadFiles(files);
             }
         });
+    }).catch((error: unknown) => {
+        console.error('Scene Viewer could not create a graphics device:', error);
+        const message = 'Scene Viewer needs WebGL2 or WebGPU. Enable browser graphics acceleration or use a device with WebGL2 support, then reopen the file.';
+        const app = document.getElementById('app');
+        if (app) {
+            const notice = document.createElement('p');
+            notice.setAttribute('role', 'alert');
+            notice.textContent = message;
+            app.replaceChildren(notice);
+        }
+        window.parent.postMessage({ type: 'webos-scene-renderer-error', message }, '*');
     });
 };
 
