@@ -62,7 +62,10 @@ const plugin = {
                 'process.env.NODE_ENV': JSON.stringify(DEBUG ? 'development' : 'production')
             },
             format: 'esm',
-            keepNames: !DEBUG,
+            // PlayCanvas serializes GSplat worker functions with .toString().
+            // keepNames injects an outer __name helper into those functions;
+            // the Blob worker has no access to that bundle-scope helper.
+            keepNames: false,
             loader: { '.svg': 'dataurl' },
             minify: !DEBUG,
             platform: 'browser',
