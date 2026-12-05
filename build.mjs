@@ -18,4 +18,4 @@ await copyFile(path.join(root, 'scene-viewer.css'), path.join(dist, 'scene-viewe
 await cp(path.join(upstream, 'dist'), path.join(dist, 'upstream'), {recursive:true});
 const htmlPath = path.join(dist, 'upstream', 'index.html');
 const html = await (await import('node:fs/promises')).readFile(htmlPath, 'utf8');
-await (await import('node:fs/promises')).writeFile(htmlPath, html.replace(/\s*<base href="">/u, ''));
+await (await import('node:fs/promises')).writeFile(htmlPath, html.replace(/\s*<base\s+href="[^"]*"\s*\/?>/u, ''));
