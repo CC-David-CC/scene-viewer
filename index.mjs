@@ -1,3 +1,5 @@
+import {mountKiCadPicker, readKiCadModel} from './kicad-picker.mjs';
+
 const styles = new URL('./scene-viewer.css', import.meta.url).href;
 const viewerURL = new URL('./upstream/index.html?default', import.meta.url).href;
 
@@ -41,16 +43,56 @@ export function mount(host) {
   const link = element('link', {rel:'stylesheet', href:styles});
   const toolbar = element('div', {className:'scene-viewer-toolbar'});
   const open = element('button', {type:'button', textContent:'Open'});
+  const library = element('button', {type:'button', textContent:'KiCad library'});
   const studio = element('button', {type:'button', textContent:'Edit in Splat Studio', hidden:true});
   const status = element('span', {role:'status', textContent:'Opening Scene Viewer…'});
   const frame = element('iframe', {title:'Scene Viewer', src:viewerURL, allow:'fullscreen; xr-spatial-tracking'});
   root.append(link, toolbar, frame);
-  toolbar.append(open, studio, status);
+  toolbar.append(open, library, studio, status);
   const controller = new AbortController();
   const signal = controller.signal;
   const workspace = host.storage.workspaceFileContext();
-  let disposed = false, revision = 0, currentFile = null, pending = false, bridgeReady = false, queuedFiles = null;
+  let disposed = false, revision = 0, currentFile = null, bridgeReady = false, queuedLoad = null, modelRead;
   const setStatus = (message) => { if (!disposed) status.textContent = message; };
+
+  function startLoad(message) {
+    modelRead?.abort();
+    queuedLoad = null;
+    studio.hidden = true;
+    setStatus(message);
+    return ++revision;
+  }
+
+  function postLoad() {
+    if (!bridgeReady || !queuedLoad) return;
+    const load = queuedLoad;
+    queuedLoad = null;
+    frame.contentWindow?.postMessage(load, location.origin, load.files.map(file => file.bytes));
+  }
+
+  function show(files, filename, request) {
+    queuedLoad = {type:'webos-scene-load', files, request};
+    setStatus('Loading ' + filename + '…');
+    postLoad();
+  }
+
+  async function openModel(catalogRevision, part) {
+    const request = startLoad('Reading ' + part.title + '…');
+    const read = new AbortController();
+    modelRead = read;
+    try {
+      const file = await readKiCadModel(catalogRevision, part, AbortSignal.any([signal, read.signal]));
+      if (disposed || request !== revision) return;
+      currentFile = null;
+      show([file], part.title, request);
+    } catch (error) {
+      if (!disposed && request === revision) setStatus(error.message);
+    } finally {
+      if (modelRead === read) modelRead = undefined;
+    }
+  }
+
+  frame.before(mountKiCadPicker({trigger:library, signal, onSelect:openModel}));
 
   async function choose() {
     if (disposed) return;
@@ -63,10 +105,7 @@ export function mount(host) {
   async function openPath(candidatePath, expectedSha = null) {
     if (disposed) return;
     const path = workspacePath(candidatePath);
-    const token = ++revision;
-    pending = true;
-    studio.hidden = true;
-    setStatus('Reading ' + path.split('/').at(-1) + '…');
+    const token = startLoad('Reading ' + path.split('/').at(-1) + '…');
     try {
       const context = await workspace;
       if (!context.valid()) throw Error('The Files workspace is no longer available.');
@@ -98,15 +137,10 @@ export function mount(host) {
       if (token !== revision || disposed) return;
       currentFile = {path, sha256:doc.sha256, acceptedRevision:doc.acceptedRevision, owner:context.owner, splat:ext === 'ply'};
       studio.hidden = !currentFile.splat;
-      queuedFiles = files;
-      if (bridgeReady) {
-        queuedFiles = null;
-        frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', files.map(file => file.bytes));
-      }
-      setStatus('Loading ' + filename + '…');
+      show(files, filename, token);
     } catch (error) {
       if (token === revision && !disposed) setStatus(error?.message || String(error));
-    } finally { if (token === revision) pending = false; }
+    }
   }
 
   open.addEventListener('click', choose, {signal});
@@ -115,19 +149,16 @@ export function mount(host) {
     if (file && !disposed) host.desktop.openAccountFile('splat-studio', file, {matchAppOnly:true});
   }, {signal});
   window.addEventListener('message', (event) => {
-    if (event.source !== frame.contentWindow) return;
+    if (event.source !== frame.contentWindow || event.origin !== location.origin) return;
     const data = event.data;
     if (data?.type === 'webos-scene-bridge-ready') {
       bridgeReady = true;
-      if (queuedFiles) {
-        const files = queuedFiles;
-        queuedFiles = null;
-        frame.contentWindow?.postMessage({type:'webos-scene-load', files}, '*', files.map(file => file.bytes));
-      }
+      postLoad();
     }
     if (data?.type === 'webos-scene-renderer-error') setStatus(data.message);
-    if (data?.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
-    if (data?.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Choose Open to retry.');
+    if (data?.request !== revision) return;
+    if (data.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
+    if (data.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Select the model to retry.');
   }, {signal});
   frame.addEventListener('load', () => {
     const launch = host.w.launchContext;

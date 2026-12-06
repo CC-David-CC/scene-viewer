@@ -298,6 +298,7 @@ const main = () => {
         window.addEventListener('message', async (event) => {
             if (event.source !== window.parent || event.data?.type !== 'webos-scene-load' || !Array.isArray(event.data.files)) return;
             const revision = ++webosLoad;
+            const {request} = event.data;
             const nextUrls: string[] = [];
             const files = event.data.files.map((file: { name: string; bytes: ArrayBuffer }) => {
                 const url = URL.createObjectURL(new Blob([file.bytes]));
@@ -313,10 +314,10 @@ const main = () => {
                 if (!loaded) throw new Error("Unsupported model format.");
                 webosUrls.forEach((url) => URL.revokeObjectURL(url));
                 webosUrls = nextUrls;
-                window.parent.postMessage({ type: 'webos-scene-ready', revision }, '*');
+                window.parent.postMessage({ type: 'webos-scene-ready', revision, request }, '*');
             } catch (error) {
                 nextUrls.forEach((url) => URL.revokeObjectURL(url));
-                if (revision === webosLoad) window.parent.postMessage({ type: 'webos-scene-error', revision, error: String(error) }, '*');
+                if (revision === webosLoad) window.parent.postMessage({ type: 'webos-scene-error', revision, request, error: String(error) }, '*');
             }
         });
         window.parent.postMessage({ type: 'webos-scene-bridge-ready' }, '*');

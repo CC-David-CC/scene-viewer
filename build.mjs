@@ -14,6 +14,7 @@ const dist = path.join(root, 'dist');
 await rm(dist, {recursive:true, force:true});
 await mkdir(dist, {recursive:true});
 await copyFile(path.join(root, 'index.mjs'), path.join(dist, 'index.mjs'));
+await copyFile(path.join(root, 'kicad-picker.mjs'), path.join(dist, 'kicad-picker.mjs'));
 await copyFile(path.join(root, 'scene-viewer.css'), path.join(dist, 'scene-viewer.css'));
 await cp(path.join(upstream, 'dist'), path.join(dist, 'upstream'), {recursive:true});
 const htmlPath = path.join(dist, 'upstream', 'index.html');

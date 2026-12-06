@@ -1,1 +1,64 @@
 .scene-viewer{height:100%;min-height:240px;display:flex;flex-direction:column;background:#111;color:#f3f4f6;font:13px system-ui,sans-serif}.scene-viewer-toolbar{display:flex;align-items:center;gap:8px;padding:7px;background:#20242b}.scene-viewer-toolbar button{border:1px solid #596170;border-radius:4px;padding:5px 10px;background:#303743;color:inherit;cursor:pointer}.scene-viewer-toolbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scene-viewer iframe{border:0;flex:1;width:100%;min-height:200px;background:#171a20}
+
+.scene-viewer-toolbar {
+  flex-wrap: wrap;
+}
+
+.scene-kicad-picker {
+  background: #20242b;
+  border-bottom: 1px solid #596170;
+  padding: 7px 10px;
+}
+
+.scene-kicad-filters,
+.scene-kicad-paging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 5px 0;
+}
+
+.scene-kicad-paging[hidden] {
+  display: none;
+}
+
+.scene-kicad-picker :is(input, select, button) {
+  font: inherit;
+  color: inherit;
+  background: #303743;
+  border: 1px solid #596170;
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+
+.scene-kicad-filters input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.scene-kicad-filters select {
+  max-width: 100%;
+}
+
+.scene-kicad-picker ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 5px 0;
+  max-height: clamp(70px, 20vh, 210px);
+  overflow: auto;
+}
+
+.scene-kicad-picker li button {
+  width: 100%;
+  text-align: start;
+}
+
+.scene-kicad-picker button:enabled {
+  cursor: pointer;
+}
+
+.scene-kicad-picker button:enabled:hover {
+  background: #424c5c;
+}
