@@ -23,9 +23,22 @@ On December 15, 2026 the review build loaded both library parts and supported mo
 
 The desktop checks covered minimizing, restoring, keyboard resizing, tiling and maximizing. A discrete GPU was optional for these small models. Large scenes, Intel graphics, physical touch devices, signed-in mobile workflows and Gaussian room editing still need separate verification.
 
+### Bottom toolbar
+
+Open a model, then use the controls along the bottom for Camera, Sky, Light,
+Settings and View. Tap an active icon again to close its panel. The separate
+camera mode control switches between orbit and fly. When model details cover a
+narrow window, close the details panel to return to these controls.
+
+The guest Chromium rehearsal used NVIDIA RTX PRO 6000 and SwiftShader. It
+covered both library parts at desktop, emulated phone and emulated tablet sizes,
+plus a half-width desktop window. In each layout the five panels opened and
+closed, and the camera switched from orbit to fly and back. Sharing links and
+snapshot exports were outside this check.
+
 ### Window regression test
 
-After building, install Python Playwright and its Chromium browser. Run `python3 tests/window.py /path/to/model.glb` with a small standalone mesh. Set `CHROMIUM` to use a specific executable. The test uses SwiftShader, serves the local files through Playwright, checks both narrow startup and desktop resizing, operates the details button with touch and keyboard, hides and restores the frame, and checks for graphics errors.
+After building, install Python Playwright and its Chromium browser. Run `python3 tests/window.py /path/to/model.glb` with a small standalone mesh. Set `CHROMIUM` to use a specific executable. The test uses SwiftShader, serves the local files through Playwright, checks toolbar visibility below a simulated desktop title bar, resizes the viewer, operates the details button with touch and keyboard, hides and restores the frame, and checks for graphics errors.
 
 ## Signed-in window commands
 

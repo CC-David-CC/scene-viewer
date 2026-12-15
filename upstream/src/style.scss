@@ -712,7 +712,6 @@ input {
         display: none;
     }
 
-    #panel-left:not(.collapsed) + #canvas-wrapper > #popup,
     #panel-left:not(.collapsed) + #canvas-wrapper > #load-controls > .load-button-panel {
         display: none;
     }
@@ -951,9 +950,33 @@ input {
 }
 
 @media (max-width: 760px) {
+    // Only an overlaid details panel obscures the controls.
+    #panel-left:not(.collapsed) + #canvas-wrapper > #popup {
+        display: none;
+    }
+
     #panel-left:not(.collapsed) {
         position: absolute;
         z-index: 1001;
         max-width: 100%;
+    }
+}
+
+// Keep the camera mode control and its margin clear of the View button.
+@media (max-width: 400px) {
+    #popup > #floating-bottom-parent {
+        right: 0;
+    }
+
+    #popup > #popup-buttons-parent {
+        left: min(50%, calc(100% - 184px));
+    }
+}
+
+// Leave the bottom 44px clear for the touch window resize handle.
+@media (pointer: coarse) {
+    #popup > #floating-bottom-parent,
+    #popup > #popup-buttons-parent {
+        bottom: 32px;
     }
 }

@@ -17,11 +17,22 @@ def serve(route):
         return route.abort()
     if url.path == '/':
         return route.fulfill(content_type='text/html', body="""
-          <style>body{margin:0} iframe{border:0;width:100%;height:100vh}</style>
+          <style>
+            body{margin:0;height:100vh;overflow:hidden}
+            header{height:48px}
+            .window-content{height:calc(100% - 48px);overflow:auto}
+          </style>
+          <link rel="stylesheet" href="/scene-viewer.css">
           <script>window.addEventListener('message', e => {
             if(e.origin === location.origin) window.eventType = e.data.type;
           });</script>
-          <iframe src="/index.html?default"></iframe>""")
+          <header>Scene Viewer</header>
+          <section class="window-content scene-viewer">
+            <div class="scene-viewer-toolbar"><button>Open</button></div>
+            <iframe src="/index.html?default"></iframe>
+          </section>""")
+    if url.path == '/scene-viewer.css':
+        return route.fulfill(path=root.parent / 'scene-viewer.css')
     if url.path == '/model.glb':
         return route.fulfill(body=model)
     asset = (root / url.path.lstrip('/')).resolve()
@@ -30,10 +41,33 @@ def serve(route):
     route.fulfill(path=asset)
 
 
+def check_toolbar(page, frame):
+    assert page.locator('.window-content').evaluate(
+        'e => e.scrollTop === 0 && e.clientHeight === e.scrollHeight')
+    buttons = frame.locator('#popup-buttons-parent > .popup-button')
+    expect(buttons).to_have_count(5)
+    mode = frame.locator('#camera-mode-button')
+    for control in [*buttons.all(), mode]:
+        expect(control).to_be_in_viewport(ratio=1)
+        assert control.evaluate("""button => {
+            const {x, y, width, height} = button.getBoundingClientRect();
+            return [2, width / 2, width - 2].every(dx =>
+                button.contains(document.elementFromPoint(x + dx, y + height / 2)));
+        }""")
+    buttons.last.tap()
+    expect(frame.locator('#view-panel')).to_be_visible()
+    buttons.last.tap()
+    expect(frame.locator('#view-panel')).to_be_hidden()
+    mode.tap()
+    expect(mode).to_have_class(re.compile(r'\bfly\b'))
+    mode.tap()
+    expect(mode).to_have_class(re.compile(r'\borbit\b'))
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),
                                  args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-    for start in (390, 1200):
+    for start in (390, 766, 1200):
         page = browser.new_page(viewport=dict(width=start, height=750), has_touch=True)
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -52,6 +86,7 @@ with sync_playwright() as pw:
         panel = frame.locator('#panel-left')
         toggle = frame.get_by_role('button', name='Toggle model details')
         collapsed = re.compile(r'\bcollapsed\b')
+        check_toolbar(page, frame)
         if start > 760:
             expect(panel).not_to_have_class(collapsed)
             page.set_viewport_size(dict(width=390, height=750))
@@ -67,6 +102,7 @@ with sync_playwright() as pw:
             const c = document.querySelector('#application-canvas');
             return c.width >= 380 && c.height > 0 && !c.getContext('webgl2').isContextLost();
         }""")
+        check_toolbar(page, frame)
         assert not errors, errors
         page.close()
     browser.close()
