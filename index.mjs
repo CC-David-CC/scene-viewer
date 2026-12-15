@@ -157,7 +157,7 @@ export function mount(host) {
     }
     if (data?.type === 'webos-scene-renderer-error') setStatus(data.message);
     if (data?.request !== revision) return;
-    if (data.type === 'webos-scene-ready') setStatus('Scene loaded. Orbit to inspect; use the upstream frame controls to refit.');
+    if (data.type === 'webos-scene-ready') setStatus('Scene loaded. Drag to orbit. Scroll or pinch to zoom.');
     if (data.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Select the model to retry.');
   }, {signal});
   frame.addEventListener('load', () => {
@@ -167,7 +167,7 @@ export function mount(host) {
       const bytes = new Uint8Array(host.w.previewBytes);
       setStatus('This launch supplied preview bytes without an authorized workspace path. Use Open to choose a file.');
       void bytes;
-    } else setStatus('Choose a model or Gaussian room.');
+    } else setStatus('Open a model or try the KiCad library.');
   }, {signal});
   return {element:root, ready:Promise.resolve(), dispose() { disposed = true; controller.abort(); revision++; frame.src = 'about:blank'; root.remove(); }};
 }

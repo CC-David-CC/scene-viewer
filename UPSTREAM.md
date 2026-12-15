@@ -7,3 +7,5 @@ The small WebOS adapter in the repository root forwards explicitly granted local
 Build with `npm run build` (Node.js 22.22+ and npm). The independently runnable upstream page is `dist/upstream/index.html`; serve the `dist/` directory over HTTP. The WebOS component entry is `dist/index.mjs`.
 
 The pinned app build sets esbuild `keepNames: false`. PlayCanvas constructs its Gaussian sorter worker from `SortWorker.toString()`; name preservation injects an external `__name` helper into the serialized function, which is unavailable in the Blob worker and prevents rendering splats.
+
+The WebOS window integration also adjusts the PlayCanvas details panel for narrow frames, exposes its toggle as a keyboard-accessible button and skips zero-sized render targets while a window is hidden. These changes are local to the WebOS integration branch.

@@ -14,15 +14,7 @@ const toggleCollapsed = () => {
     }
 };
 
-let leftPanel: HTMLElement | undefined;
-const openPanel = () => {
-    if (!leftPanel) {
-        leftPanel = document.getElementById('panel-left');
-    }
-    if (leftPanel && leftPanel.classList.contains('collapsed')) {
-        leftPanel.classList.remove('collapsed');
-    }
-};
+const collapsePanel = () => document.getElementById('panel-left')?.classList.add('collapsed');
 
 const bytesToSizeString = (bytes: number): string => {
     const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
@@ -132,38 +124,40 @@ class HierarchyPanel extends React.Component<{ sceneData: ObserverData['scene'];
 }
 
 class LeftPanel extends React.Component<{ observerData: ObserverData; setProperty: SetProperty }> {
-    isMobile: boolean;
-
-    constructor(props: { observerData: ObserverData; setProperty: SetProperty }) {
-        super(props);
-        this.isMobile = /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    }
+    // Use the window width. A tiled desktop viewer can be narrower than a phone.
+    private initialFrame = 0;
+    private compact = window.matchMedia('(max-width: 760px)');
+    private onWidthChange = () => {
+        if (this.compact.matches) collapsePanel();
+    };
 
     shouldComponentUpdate(nextProps: Readonly<{ observerData: ObserverData; setProperty: SetProperty }>): boolean {
         return JSON.stringify(nextProps.observerData.scene) !== JSON.stringify(this.props.observerData.scene);
     }
 
     componentDidMount(): void {
-        // set up the control panel toggle button
-        document.getElementById('panel-toggle').addEventListener('click', () => {
-            toggleCollapsed();
-        });
-        document.getElementById('title').addEventListener('click', () => {
-            toggleCollapsed();
-        });
-        // we require this setTimeout because panel isn't yet created and so fails
-        // otherwise.
-        setTimeout(() => toggleCollapsed());
+        document.getElementById('panel-toggle').addEventListener('click', toggleCollapsed);
+        document.getElementById('title').addEventListener('click', toggleCollapsed);
+        this.compact.addEventListener('change', this.onWidthChange);
+        // PCUI finalizes its class list after the children mount.
+        this.initialFrame = requestAnimationFrame(collapsePanel);
+    }
+
+    componentWillUnmount(): void {
+        cancelAnimationFrame(this.initialFrame);
+        this.compact.removeEventListener('change', this.onWidthChange);
+        document.getElementById('panel-toggle')?.removeEventListener('click', toggleCollapsed);
+        document.getElementById('title')?.removeEventListener('click', toggleCollapsed);
     }
 
     componentDidUpdate(prevProps: Readonly<{ observerData: ObserverData; setProperty: SetProperty }>): void {
         if (
-            !this.isMobile &&
+            !this.compact.matches &&
             !this.props.observerData.ui.fullscreen &&
             this.props.observerData.scene.nodes !== '[]' &&
             prevProps.observerData.scene.nodes === '[]'
         ) {
-            openPanel();
+            document.getElementById('panel-left')?.classList.remove('collapsed');
         }
     }
 

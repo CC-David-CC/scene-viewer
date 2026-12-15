@@ -50,6 +50,8 @@ body {
 }
 
 #panel-toggle {
+    background: transparent;
+    border: 0;
     width: 32px;
     height: 32px;
     position: absolute;
@@ -946,4 +948,12 @@ input {
     .pcui-select-input-list
     > .pcui-select-input-label-highlighted {
     background-color: $bcg-primary;
+}
+
+@media (max-width: 760px) {
+    #panel-left:not(.collapsed) {
+        position: absolute;
+        z-index: 1001;
+        max-width: 100%;
+    }
 }

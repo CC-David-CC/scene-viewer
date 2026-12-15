@@ -7,3 +7,22 @@ Build from this repository with Node.js 22.22+ and `npm run build`. This runs `n
 The adapter handles `.glb`, glTF 2.0 plus authorized sibling dependencies, and uncompressed binary little-endian Gaussian PLY. Gaussian files need position, opacity, scale, rotation and SH DC fields. Other PLY schemas show a clear message so the desktop's existing PLY handlers remain available. The Studio action sends the current authorized file identity through the desktop's account file activation API.
 
 See [UPSTREAM.md](UPSTREAM.md) for upstream and runtime asset details.
+
+## Inspect a model in WebOS
+
+Open **3D → Scene Viewer → KiCad library**. Search for **BatteryClip Keystone 54**, select the clip and drag the model to inspect the tabs. Search again for **7SegmentLED LTS6760** to replace it. In windows up to 760 CSS pixels wide the model gets the full width. Use **Toggle model details** at the upper left to show the mesh information. Press Enter on the same button to return to the model.
+
+### Chromium compatibility
+
+On December 15, 2026 the review build loaded both library parts and supported mouse or emulated touch rotation at 1366, 820 and 390 pixels. The tests read the renderer from the viewer’s WebGL 2 context.
+
+| Renderer | Guest library workflow | Time to first model in these runs |
+| --- | --- | --- |
+| NVIDIA RTX PRO 6000 Blackwell via ANGLE Vulkan | Passed | 1–3 seconds |
+| SwiftShader software WebGL 2 | Passed | 5–7 seconds |
+
+The desktop checks covered minimizing, restoring, keyboard resizing, tiling and maximizing. A discrete GPU was optional for these small models. Large scenes, Intel graphics, physical touch devices, account files, agent commands and Gaussian room editing still need separate verification.
+
+### Window regression test
+
+After building, install Python Playwright and its Chromium browser. Run `python3 tests/window.py /path/to/model.glb` with a small standalone mesh. Set `CHROMIUM` to use a specific executable. The test uses SwiftShader, serves the local files through Playwright, checks both narrow startup and desktop resizing, operates the details button with touch and keyboard, hides and restores the frame, and checks for graphics errors.

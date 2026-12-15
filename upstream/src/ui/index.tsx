@@ -54,10 +54,9 @@ class App extends React.Component<{ observer: Observer }> {
                             <div>{`MODEL VIEWER v${appVersion}`}</div>
                         </div>
                     </div>
-                    <div id="panel-toggle">
-                        {/* eslint-disable-next-line jsx-a11y/alt-text -- preserve markup */}
-                        <img src={'static/playcanvas-logo.png'} />
-                    </div>
+                    <button type="button" id="panel-toggle" aria-label="Toggle model details" title="Toggle model details">
+                        <img src={'static/playcanvas-logo.png'} alt="" />
+                    </button>
                     <LeftPanel observerData={this.state} setProperty={this._setStateProperty} />
                 </Container>
                 <div id="canvas-wrapper">

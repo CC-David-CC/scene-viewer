@@ -2116,6 +2116,9 @@ class Viewer {
             const pixelScale = this.observer.get('camera.pixelScale');
             const widthPixels = Math.floor((width * window.devicePixelRatio) / pixelScale);
             const heightPixels = Math.floor((height * window.devicePixelRatio) / pixelScale);
+            // Minimized desktop windows can report a zero-sized iframe.
+            // Keep the last valid targets until the window is visible again.
+            if (widthPixels < 1 || heightPixels < 1) return;
             this.app.graphicsDevice.setResolution(widthPixels, heightPixels);
             this.observer.set('runtime.viewportWidth', widthPixels);
             this.observer.set('runtime.viewportHeight', heightPixels);
