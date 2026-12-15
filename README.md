@@ -21,7 +21,7 @@ On December 15, 2026 the review build loaded both library parts and supported mo
 | NVIDIA RTX PRO 6000 Blackwell via ANGLE Vulkan | Passed | 1–3 seconds |
 | SwiftShader software WebGL 2 | Passed | 5–7 seconds |
 
-The desktop checks covered minimizing, restoring, keyboard resizing, tiling and maximizing. A discrete GPU was optional for these small models. Large scenes, Intel graphics, physical touch devices, account files, agent commands and Gaussian room editing still need separate verification.
+The desktop checks covered minimizing, restoring, keyboard resizing, tiling and maximizing. A discrete GPU was optional for these small models. Large scenes, Intel graphics, physical touch devices, signed-in mobile workflows and Gaussian room editing still need separate verification.
 
 ### Window regression test
 
@@ -39,3 +39,16 @@ Use the Desktop command registry for the focused Scene Viewer window. Guests can
 | `toggle-details` | `{}` | Uses the viewer’s details button and returns updated state. |
 
 Run `node --test tests/commands.test.mjs` to check session boundaries, argument validation, disposal and selection changes.
+
+### Signed-in browser checks
+
+A disposable account opened a standalone GLB from Files, tiled the viewer
+beside Files, and reopened it. The desktop command registry then searched
+for BatteryClip Keystone 54, selected the listed ID and waited for the model
+to render. The details command and the visible button changed the same panel.
+NVIDIA RTX PRO 6000 and SwiftShader both passed. Closing the window invalidated
+its commands.
+
+Use only the IDs returned on the visible page. The search accepts 1 to 96
+characters. A blank query, unknown part, hidden window, open dialog or expired
+session causes an error. Refocus the viewer or repeat the search before retrying.
