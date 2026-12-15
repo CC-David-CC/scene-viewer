@@ -16,6 +16,7 @@ await mkdir(dist, {recursive:true});
 await copyFile(path.join(root, 'index.mjs'), path.join(dist, 'index.mjs'));
 await copyFile(path.join(root, 'kicad-picker.mjs'), path.join(dist, 'kicad-picker.mjs'));
 await copyFile(path.join(root, 'scene-viewer.css'), path.join(dist, 'scene-viewer.css'));
+await copyFile(path.join(root, 'commands.mjs'), path.join(dist, 'commands.mjs'));
 await cp(path.join(upstream, 'dist'), path.join(dist, 'upstream'), {recursive:true});
 const htmlPath = path.join(dist, 'upstream', 'index.html');
 const html = await (await import('node:fs/promises')).readFile(htmlPath, 'utf8');

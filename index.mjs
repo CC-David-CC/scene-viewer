@@ -1,3 +1,4 @@
+import {registerSceneCommands} from './commands.mjs';
 import {mountKiCadPicker, readKiCadModel} from './kicad-picker.mjs';
 
 const styles = new URL('./scene-viewer.css', import.meta.url).href;
@@ -53,9 +54,30 @@ export function mount(host) {
   const signal = controller.signal;
   const workspace = host.storage.workspaceFileContext();
   let disposed = false, revision = 0, currentFile = null, bridgeReady = false, queuedLoad = null, modelRead;
+  let phase = 'idle', partInfo = null, pending = null;
+
+  function waitForModel(request) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (pending?.request === request) pending.finish('Model loading timed out.');
+      }, 30000);
+      pending = {
+        request,
+        finish(error) {
+          clearTimeout(timer);
+          pending = null;
+          if (error) reject(Error(error));
+          else resolve();
+        }
+      };
+    });
+  }
   const setStatus = (message) => { if (!disposed) status.textContent = message; };
 
   function startLoad(message) {
+    pending?.finish('Model selection changed.');
+    phase = 'loading';
+    partInfo = null;
     modelRead?.abort();
     queuedLoad = null;
     studio.hidden = true;
@@ -76,23 +98,39 @@ export function mount(host) {
     postLoad();
   }
 
-  async function openModel(catalogRevision, part) {
+  async function openModel(catalogRevision, part, waitForRender) {
     const request = startLoad('Reading ' + part.title + '…');
+    partInfo = {id:part.id, title:part.title};
     const read = new AbortController();
     modelRead = read;
     try {
       const file = await readKiCadModel(catalogRevision, part, AbortSignal.any([signal, read.signal]));
-      if (disposed || request !== revision) return;
+      if (disposed || request !== revision) throw Error('Model selection changed.');
       currentFile = null;
       show([file], part.title, request);
+      if (waitForRender) return waitForModel(request);
     } catch (error) {
-      if (!disposed && request === revision) setStatus(error.message);
+      if (!disposed && request === revision) { phase = 'error'; setStatus(error.message); }
+      if (waitForRender) throw Error('The selected model could not load.');
     } finally {
       if (modelRead === read) modelRead = undefined;
     }
   }
 
-  frame.before(mountKiCadPicker({trigger:library, signal, onSelect:openModel}));
+  const picker = mountKiCadPicker({trigger:library, signal, onSelect:openModel});
+  frame.before(picker.panel);
+  registerSceneCommands(host, {
+    root, picker,
+    inspect: () => {
+      const panel = frame.contentDocument?.getElementById('panel-left');
+      return {phase, part:partInfo && {...partInfo}, details:panel ? !panel.classList.contains('collapsed') : null};
+    },
+    details: () => {
+      const button = frame.contentDocument?.getElementById('panel-toggle');
+      if (!button || !bridgeReady) throw Error('Wait for Scene Viewer to open.');
+      button.click();
+    }
+  });
 
   async function choose() {
     if (disposed) return;
@@ -139,7 +177,7 @@ export function mount(host) {
       studio.hidden = !currentFile.splat;
       show(files, filename, token);
     } catch (error) {
-      if (token === revision && !disposed) setStatus(error?.message || String(error));
+      if (token === revision && !disposed) { phase = 'error'; setStatus(error?.message || String(error)); }
     }
   }
 
@@ -155,10 +193,18 @@ export function mount(host) {
       bridgeReady = true;
       postLoad();
     }
-    if (data?.type === 'webos-scene-renderer-error') setStatus(data.message);
+    if (data?.type === 'webos-scene-renderer-error') { phase = 'error'; setStatus(data.message); pending?.finish('Renderer unavailable.'); }
     if (data?.request !== revision) return;
-    if (data.type === 'webos-scene-ready') setStatus('Scene loaded. Drag to orbit. Scroll or pinch to zoom.');
-    if (data.type === 'webos-scene-error') setStatus('Could not load scene: ' + data.error + '. Select the model to retry.');
+    if (data.type === 'webos-scene-ready') {
+      phase = 'ready';
+      setStatus('Scene loaded. Drag to orbit. Scroll or pinch to zoom.');
+      pending?.finish();
+    }
+    if (data.type === 'webos-scene-error') {
+      phase = 'error';
+      setStatus('Could not load scene: ' + data.error + '. Select the model to retry.');
+      pending?.finish('The viewer could not render the selected model.');
+    }
   }, {signal});
   frame.addEventListener('load', () => {
     const launch = host.w.launchContext;
@@ -169,5 +215,5 @@ export function mount(host) {
       void bytes;
     } else setStatus('Open a model or try the KiCad library.');
   }, {signal});
-  return {element:root, ready:Promise.resolve(), dispose() { disposed = true; controller.abort(); revision++; frame.src = 'about:blank'; root.remove(); }};
+  return {element:root, ready:Promise.resolve(), dispose() { disposed = true; pending?.finish("Scene Viewer closed."); controller.abort(); revision++; frame.src = 'about:blank'; root.remove(); }};
 }

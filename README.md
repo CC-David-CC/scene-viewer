@@ -26,3 +26,16 @@ The desktop checks covered minimizing, restoring, keyboard resizing, tiling and 
 ### Window regression test
 
 After building, install Python Playwright and its Chromium browser. Run `python3 tests/window.py /path/to/model.glb` with a small standalone mesh. Set `CHROMIUM` to use a specific executable. The test uses SwiftShader, serves the local files through Playwright, checks both narrow startup and desktop resizing, operates the details button with touch and keyboard, hides and restores the frame, and checks for graphics errors.
+
+## Signed-in window commands
+
+Use the Desktop command registry for the focused Scene Viewer window. Guests can use the same library with the visible controls. The commands operate on public catalog entries and do not read account file paths or return model bytes.
+
+| Command | Input | Result |
+| --- | --- | --- |
+| `search-models` | `{"query":"BatteryClip Keystone 54"}` | Opens the library, searches all categories and returns up to 40 visible part IDs and titles. |
+| `select-model` | `{"id":"Battery__BatteryClip_Keystone_54_D16-19mm"}` | Selects a visible result and waits for the corresponding renderer acknowledgement. |
+| `inspect` | `{}` | Returns load phase, public part metadata when available and whether details are visible. |
+| `toggle-details` | `{}` | Uses the viewer’s details button and returns updated state. |
+
+Run `node --test tests/commands.test.mjs` to check session boundaries, argument validation, disposal and selection changes.

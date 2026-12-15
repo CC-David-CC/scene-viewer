@@ -52,17 +52,23 @@ export function mountKiCadPicker({trigger, signal, onSelect}) {
   trigger.setAttribute('aria-expanded','false');
 
   let catalog, loading, matches = [], page = 0;
+  function choose(part, waitForRender = false) {
+    setOpen(false);
+    return onSelect(catalog.revision, part, waitForRender);
+  }
+
+  function visibleParts() {
+    return matches.slice(page * pageSize, (page + 1) * pageSize);
+  }
+
   function showPage() {
     const start = page * pageSize;
-    const parts = matches.slice(start, start + pageSize);
+    const parts = visibleParts();
     list.replaceChildren();
     for (const part of parts) {
       const row = make('li');
       const select = make('button', {type:'button', textContent:part.title});
-      select.addEventListener('click', () => {
-        setOpen(false);
-        onSelect(catalog.revision, part);
-      });
+      select.addEventListener('click', () => choose(part));
       row.append(select);
       list.append(row);
     }
@@ -124,5 +130,24 @@ export function mountKiCadPicker({trigger, signal, onSelect}) {
   category.addEventListener('change', filter, {signal});
   previous.addEventListener('click', () => { page--; showPage(); }, {signal});
   next.addEventListener('click', () => { page++; showPage(); }, {signal});
-  return panel;
+  return {
+    panel,
+    async search(query, check) {
+      if (loading) throw Error('The catalog is still loading.');
+      await setOpen(true);
+      check();
+      if (signal.aborted || !catalog || panel.hidden) throw Error('The library is unavailable.');
+      search.value = query;
+      category.value = '';
+      filter();
+      return {total:matches.length, parts:visibleParts().map(({id, title}) => ({id, title}))};
+    },
+    select(id) {
+      const parts = visibleParts().filter(item => item.id === id);
+      if (signal.aborted || panel.hidden || !catalog || parts.length !== 1) {
+        throw Error('Select one of the visible library results.');
+      }
+      return choose(parts[0], true);
+    }
+  };
 }
